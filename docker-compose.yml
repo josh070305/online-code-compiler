@@ -1,0 +1,81 @@
+﻿version: "3.9"
+
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.13.4
+    restart: unless-stopped
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+      - "9200:9200"
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+
+  server:
+    build:
+      context: ./server
+    restart: unless-stopped
+    depends_on:
+      - mongo
+      - redis
+      - elasticsearch
+    env_file:
+      - ./server/.env.example
+    environment:
+      - MONGO_URI=mongodb://mongo:27017/online_compiler
+      - REDIS_URL=redis://redis:6379
+      - ELASTIC_URL=http://elasticsearch:9200
+      - CLIENT_ORIGIN=http://localhost:5173
+      - NODE_ENV=production
+      - COOKIE_SECURE=false
+    ports:
+      - "5000:5000"
+
+  worker:
+    build:
+      context: ./worker
+    restart: unless-stopped
+    depends_on:
+      - mongo
+      - redis
+    env_file:
+      - ./worker/.env.example
+    environment:
+      - MONGO_URI=mongodb://mongo:27017/online_compiler
+      - REDIS_URL=redis://redis:6379
+      - NODE_ENV=production
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./docker/runner:/runner-images
+
+  client:
+    build:
+      context: ./client
+    restart: unless-stopped
+    depends_on:
+      - server
+    environment:
+      - VITE_API_URL=http://localhost:5000/api
+      - VITE_SOCKET_URL=http://localhost:5000
+    ports:
+      - "5173:5173"
+
+volumes:
+  mongo_data:
+  es_data:

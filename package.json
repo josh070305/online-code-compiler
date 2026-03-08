@@ -1,0 +1,12 @@
+{
+  "name": "online-code-compiler",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix worker install && npm --prefix client install",
+    "dev": "docker compose up --build",
+    "test": "npm --prefix server test",
+    "seed": "npm --prefix server run seed",
+    "reindex": "npm --prefix server run reindex"
+  }
+}
